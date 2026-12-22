@@ -134,3 +134,40 @@ bash-5.1# ./jota-cert-checker.sh -f sitelist -o terminal
  Expired  - The certificate has already expired
  Unknown  - The site with defined port could not be reached
 ```
+
+
+## Kubernetes
+You can also run the bash script as a CronJob. Go to the `kubernetes` folder and modify the following files as you need:
+
+* `configmap.yaml`: specify the list of sites, the recipient (`MAIL_TO`), the sender (`EMAIL`) and the **warning_days** and **alert_days** thresholds.
+* `secret.yaml`: specify the mail server (gmail is included as an example), mail account and password. Don't commit this file once it is filled in.
+* `cronjob.yaml`: specify your image and the schedule. By default the script runs every day at 08AM, Europe/Madrid time. The `timeZone` field requires Kubernetes 1.27 or later.
+
+### Build & Deploy
+
+Once you have customized the config files, build the image and push it to your registry:
+```bash
+docker build -t registry.example.com/jota-cert-checker:1.1.0 .
+docker push registry.example.com/jota-cert-checker:1.1.0
+```
+Then deploy it:
+```bash
+kubectl apply -k .
+```
+To launch it without waiting for the schedule:
+```bash
+kubectl -n cert-checker create job --from=cronjob/jota-cert-checker test-run
+kubectl -n cert-checker logs -f job/test-run
+```
+The log shows the results table and ends with `Report sent to <mail>`. If the mail can't be sent, the job is marked as failed.
+
+To repeat the test, delete the previous job first:
+```bash
+kubectl -n cert-checker delete job test-run
+```
+To change the sites or thresholds, edit `configmap.yaml` and run `kubectl apply -k .` again. You don't need to rebuild the image.
+
+To remove everything, including the `cert-checker` namespace:
+```bash
+kubectl delete -k .
+```
