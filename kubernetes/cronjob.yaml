@@ -1,0 +1,69 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: jota-cert-checker
+  namespace: cert-checker
+  labels:
+    app.kubernetes.io/name: jota-cert-checker
+spec:
+  schedule: "0 8 * * *"
+  timeZone: Europe/Madrid          # needs Kubernetes 1.27+
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: jota-cert-checker
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: jota-cert-checker
+              image: registry.example.com/jota-cert-checker:1.1.0   # CHANGE ME
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - configMapRef:
+                    name: jota-cert-checker
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: sites
+                  mountPath: /config
+                  readOnly: true
+                - name: smtp
+                  mountPath: /etc/ssmtp
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: sites
+              configMap:
+                name: jota-cert-checker-sites
+            - name: smtp
+              secret:
+                secretName: jota-cert-checker-smtp
+                defaultMode: 0440
+            - name: tmp
+              emptyDir: {}

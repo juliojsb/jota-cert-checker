@@ -1,0 +1,22 @@
+# One-off run:   docker compose run --rm cert-checker
+# Daily at 8:00, from the host's crontab:
+#   0 8 * * * cd /path/to/this/folder && docker compose run --rm cert-checker
+services:
+  cert-checker:
+    build: .
+    image: jota-cert-checker:1.1.0
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:mode=1777"]
+    environment:
+      # Leave MAIL_TO empty to only print the table
+      MAIL_TO: ${MAIL_TO:-}
+      EMAIL: ${MAIL_FROM:-}
+      warning_days: ${WARNING_DAYS:-30}
+      alert_days: ${ALERT_DAYS:-14}
+    volumes:
+      - ./sitelist:/config/sitelist:ro
+      # Must be readable by UID 10001. Uncomment to send email:
+      # - ./ssmtp.conf:/etc/ssmtp/ssmtp.conf:ro

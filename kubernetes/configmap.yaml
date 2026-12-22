@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jota-cert-checker
+  namespace: cert-checker
+data:
+  warning_days: "30"
+  alert_days: "14"
+  MAIL_TO: mail@example.com       # CHANGE ME
+  EMAIL: sender@example.com       # CHANGE ME: From address (read by mutt)
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jota-cert-checker-sites
+  namespace: cert-checker
+data:
+  # host:port, one per line (443 if no port is given)
+  sitelist: |
+    github.com:443
+    debian.org:443
+    kernel.org:443

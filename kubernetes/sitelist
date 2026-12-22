@@ -1,0 +1,4 @@
+# host:port, one per line (443 if no port is given)
+github.com:443
+debian.org:443
+kernel.org:443
