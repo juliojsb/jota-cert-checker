@@ -4,7 +4,7 @@
 
 Check SSL certificate expiration date of a list of sites.
 
-The script comes in two flavours: bash and python, which you can use as you prefer.
+The script comes in three flavours: bash, python and PowerShell, which you can use as you prefer.
 
 It can be launched in two modes:
 
@@ -13,8 +13,8 @@ It can be launched in two modes:
 
 Optionally, you can also embed the HTML and send it via:
 
-* **Email**: you will need to install **mutt** if you use this option with the bash script.
-* **Slack**: install **imgkit** via pip and **wkhtmltopdf** using your distribution package manager (in RHEL/CentOS you will need to enable EPEL first) Don't forget to configure the **slack_token** variable. The Python version of the script doesn't currently support slack.
+* **Email**: you will need to install **mutt** if you use this option with the bash script. The PowerShell version only needs a mail server.
+* **Slack**: install **imgkit** via pip and **wkhtmltopdf** using your distribution package manager (in RHEL/CentOS you will need to enable EPEL first) Don't forget to configure the **slack_token** variable. The Python version of the script doesn't currently support slack. The PowerShell version has different requirements, see [PowerShell](#powershell).
 
 ## Usage
 
@@ -81,6 +81,75 @@ Also in HTML mode and sending the result to a slack channel:
 ```bash
 ./jota-cert-checker.sh -f sitelist -o html -s my_slack_channel
 ```
+
+## PowerShell
+
+`jota-cert-checker.ps1` is a port of the bash script. It doesn't need openssl, mutt or Python. It is written for Windows PowerShell 5.1 and PowerShell 7+, and has been tested with PowerShell 7.4 on Linux.
+
+It uses the same sitelist file. The port is optional (443 by default), and blank lines and lines starting with `#` are ignored.
+
+If Windows blocks the downloaded script, unblock it first:
+```powershell
+Unblock-File .\jota-cert-checker.ps1
+```
+
+Terminal mode:
+```powershell
+.\jota-cert-checker.ps1 -f sitelist -o terminal
+```
+
+HTML mode. The report is saved next to the script:
+```powershell
+.\jota-cert-checker.ps1 -f sitelist -o html
+```
+
+HTML mode, sending the result to an email:
+```powershell
+.\jota-cert-checker.ps1 -f sitelist -o html -m mail@example.com -MailFrom certs@example.com -SmtpServer smtp.example.com
+```
+
+If your mail server needs encryption (STARTTLS) and a login:
+```powershell
+.\jota-cert-checker.ps1 -f sitelist -o html -m mail@example.com -MailFrom certs@example.com -SmtpServer smtp.example.com -SmtpPort 587 -SmtpUseSsl -SmtpCredential (Get-Credential)
+```
+
+HTML mode, sending the result to a Slack channel:
+```powershell
+$env:slack_token = 'your_slack_token'
+.\jota-cert-checker.ps1 -f sitelist -o html -s C0123456789
+```
+Use the channel **ID**, not its name. The token needs the `files:write` scope, and the app must be a member of the channel. The report is sent as an image if Edge or Chrome is installed, and as an HTML file otherwise.
+
+### Options
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `-f`, `-SiteList` | File with the list of sites | |
+| `-o`, `-Output` | `terminal` or `html` | `terminal` |
+| `-m`, `-MailTo` | Mail address to send the report to (HTML mode only) | |
+| `-s`, `-SlackChannel` | Slack channel ID to send the report to (HTML mode only) | |
+| `-h`, `-Help` | Show the help | |
+| `-WarningDays` | Days left at which the status becomes Warning | `300` |
+| `-AlertDays` | Days left at which the status becomes Alert | `150` |
+| `-ShowPort` | Show `host:port` instead of the host only | off |
+| `-TimeoutSeconds` | Connection timeout | `5` |
+| `-HtmlFile` | HTML report file | `certs_check.html` |
+| `-ImgFile` | Image file for Slack | `certs_check.png` |
+| `-SlackToken` | Slack token | `slack_token` variable |
+| `-SmtpServer` | Mail server | `localhost` |
+| `-SmtpPort` | Mail server port | `25` |
+| `-SmtpUseSsl` | Use STARTTLS | off |
+| `-SmtpCredential` | Mail server user and password | |
+| `-MailFrom` | Sender address | `jota-cert-checker@example.com` |
+
+The environment variables `warning_days`, `alert_days`, `html_file`, `img_file` and `slack_token` also work.
+
+Public certificates issued since March 15, 2026 last 200 days at most, so with the default thresholds they never show as Ok. Lower values are more useful:
+```powershell
+.\jota-cert-checker.ps1 -f sitelist -WarningDays 30 -AlertDays 14
+```
+
+To see why a site shows as Unknown, add `-Verbose`.
 
 ## Docker
 You can also use the bash script inside a docker container. Just modify the following files as you need:
